@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Christmas with BBONA</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel-bg: #0f1623;
+      --panel-border: #1e293b;
+      --tab-bg: #162032;
+      --text: #cbd5e1;
+      --muted: #64748b;
+      --accent-orange: #f59e0b;
+      --kw: #c084fc;
+      --fn: #60a5fa;
+      --num: #fb923c;
+      --cmt: #64748b;
+      --line-hi: rgba(245, 158, 11, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .app {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    /* Upper ~60% ASCII Scene */
+    .scene-wrap {
+      width: 100%;
+      height: 60%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+      border-bottom: 1px solid var(--panel-border);
+    }
+
+    .scene-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    #ascii-view {
+      width: 100%;
+      height: 100%;
+      font-family: inherit;
+      font-size: 9px;
+      line-height: 1.02;
+      letter-spacing: 0.04em;
+      white-space: pre;
+      overflow: hidden;
+      padding: 6px 10px 2px 10px;
+    }
+
+    /* 고양이 발 아래 갈색 [BBONA the cat] 라벨 (고양이 완료 후 천천히 한 글자씩 타이핑) */
+    .bbona-callout {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 15;
+    }
+
+    .bbona-callout-text {
+      display: inline-block;
+      color: #b47842;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    /* 하단 고정 상태줄: 왼쪽 rotation 표시 */
+    .scene-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      width: 100%;
+      height: 22px;
+      padding: 0 12px;
+      background: #0b0f17;
+      flex-shrink: 0;
+    }
+
+    .hud {
+      font-size: 10px;
+      line-height: 1.2;
+      color: #8c99ad;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    /* Lower ~40% Code Editor Panel */
+    .editor-wrap {
+      width: 100%;
+      height: 40%;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel-bg);
+    }
+
+    .editor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 28px;
+      padding: 0 10px 0 0;
+      background: #0c121d;
+      border-bottom: 1px solid var(--panel-border);
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    .editor-tab {
+      display: inline-flex;
+      align-items: center;
+      height: 100%;
+      padding: 0 12px;
+      background: var(--tab-bg);
+      color: #e2e8f0;
+      border-right: 1px solid var(--panel-border);
+      font-weight: 600;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--accent-orange);
+      font-size: 10px;
+      white-space: nowrap;
+    }
+
+    .code-scroll {
+      flex: 1;
+      overflow: hidden;
+      padding: 6px 0;
+      font-size: 9.5px;
+      line-height: 1.35;
+    }
+
+    .code-line {
+      display: flex;
+      padding: 0 10px;
+      white-space: pre;
+      min-height: 12.8px;
+    }
+
+    .code-line.active {
+      background: var(--line-hi);
+      border-left: 2px solid var(--accent-orange);
+      padding-left: 8px;
+    }
+
+    .ln {
+      width: 24px;
+      color: #475569;
+      text-align: right;
+      margin-right: 10px;
+      flex-shrink: 0;
+    }
+
+    .tok-kw { color: var(--kw); }
+    .tok-fn { color: var(--fn); }
+    .tok-num { color: var(--num); }
+    .tok-cmt { color: var(--cmt); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="scene-wrap">
+      <div class="scene-stage" id="scene-stage">
+        <div id="ascii-view" aria-label="3D ASCII Christmas Tree and Cat BBONA"></div>
+        <div class="bbona-callout" id="bbona-callout">
+          <span class="bbona-callout-text"></span>
+        </div>
+      </div>
+      <div class="scene-footer">
+        <div class="hud" id="hud">rotation 0.00°  lights 0  chars 0</div>
+      </div>
+    </div>
+
+    <div class="editor-wrap">
+      <div class="editor-bar">
+        <div class="editor-tab">christmas_bbona</div>
+        <div class="status-pill" id="status-pill">● running · 30 fps</div>
+      </div>
+      <div class="code-scroll" id="code-scroll">
+        <div id="code-lines"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // Seeded PRNG (Mulberry32)
+      function createRng(seed) {
+        let a = seed >>> 0;
+        return function rand() {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const rng = createRng(20261225);
+
+      const RAMP = " .,:-=+*x%#&@W";
+      const CYCLE_DURATION = 12.0;
+      const HOLD_DURATION = 2.0;
+      const TOTAL_LOOP = CYCLE_DURATION + HOLD_DURATION;
+      const FPS = 30;
+      const FRAME_MS = 1000 / FPS;
+
+      // Scene Colors
+      const COL_SNOW = "#e2e8f0";
+      const COL_NEEDLE_BASE = [34, 150, 76];
+      const COL_NEEDLE_TIP = [74, 212, 112];
+      const COL_TRUNK_LIGHT = "#c8823b";
+      const COL_TRUNK_DARK = "#9c5f28";
+      const COL_GOLD = "#fbbf24";
+      const COL_STAR_BRIGHT = "#fde047";
+      const COL_WARM_LIGHT = "#fde047";
+      const COL_WHITE_LIGHT = "#f8fafc";
+      const COL_RED = "#ef4444";
+      const COL_SANTA_RED = "#ef4444";
+      const COL_SANTA_DARK = "#dc2626";
+      const COL_GREEN_BOX = "#22c55e";
+      const COL_GRID = "#172033";
+
+      // Calico / Tortie Cat (BBONA) Colors (brightened for visibility on dark bg)
+      const COL_CAT_DARK = "#5e4e44";
+      const COL_CAT_DARK_LIGHT = "#7d685b";
+      const COL_CAT_GINGER = "#d1904b";
+      const COL_CAT_GINGER_BRIGHT = "#e8ab66";
+      const COL_CAT_WHITE = "#f8fafc";
+      const COL_CAT_EYE = "#ffffff";
+      const COL_CAT_NOSE = "#d88a80";
+
+      // 1. Falling Snow
+      const snowParticles = [];
+      for (let i = 0; i < 170; i++) {
+        snowParticles.push({
+          x: (rng() - 0.5) * 24,
+          y: (rng() - 0.35) * 18,
+          z: (rng() - 0.5) * 18,
+          speedY: 1.1 + rng() * 1.1,
+          swayAmp: 0.25 + rng() * 0.45,
+          swayFreq: 0.9 + rng() * 1.4,
+          phase: rng() * Math.PI * 2,
+          ch: rng() > 0.45 ? "." : "+"
+        });
+      }
+
+      // Top Yellow Star
+      const starCenterY = 5.65;
+      const starPoints = [];
+      const outerR = 0.72;
+      const innerR = 0.30;
+      const vertices = [];
+      for (let k = 0; k < 10; k++) {
+        const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rad = k % 2 === 0 ? outerR : innerR;
+        vertices.push({
+          x: Math.cos(ang) * rad,
+          y: Math.sin(ang) * rad
+        });
+      }
+      for (let e = 0; e < 10; e++) {
+        const a = vertices[e];
+        const b = vertices[(e + 1) % 10];
+        const steps = 11;
+        for (let s = 0; s <= steps; s++) {
+          const frac = s / steps;
+          const px = a.x + (b.x - a.x) * frac;
+          const py = a.y + (b.y - a.y) * frac;
+          for (let layer = -1; layer <= 1; layer++) {
+            starPoints.push({
+              x: px * (1 - Math.abs(layer) * 0.12),
+              y: py * (1 - Math.abs(layer) * 0.12),
+              z: layer * 0.09,
+              bright: layer === 0
+            });
+          }
+        }
+      }
+      for (let c = 0; c < 22; c++) {
+        const r = rng() * innerR * 0.88;
+        const th = rng() * Math.PI * 2;
+        starPoints.push({
+          x: Math.cos(th) * r,
+          y: Math.sin(th) * r,
+          z: (rng() - 0.5) * 0.14,
+          bright: true
+        });
+      }
+
+      // 2. Tree Needles & Snow Caps
+      const WHORLS = 24;
+      const needles = [];
+      const lightAnchorTips = [];
+
+      for (let w = 0; w < WHORLS; w++) {
+        const t = w / (WHORLS - 1);
+        const yBase = 5.10 - t * 7.80;
+        const maxRadius = 0.26 + Math.pow(t, 0.86) * 3.75;
+        const branchesInWhorl = Math.round(7 + t * 13);
+        const pointsPerBranch = Math.round(8 + t * 14);
+        const droopAmount = 0.18 + t * 0.78;
+
+        for (let b = 0; b < branchesInWhorl; b++) {
+          const baseAngle =
+            (b / branchesInWhorl) * Math.PI * 2 +
+            w * 0.47 +
+            (rng() - 0.5) * 0.22;
+
+          for (let p = 1; p <= pointsPerBranch; p++) {
+            const frac = p / pointsPerBranch;
+            const r = frac * maxRadius * (0.82 + rng() * 0.28);
+            const spreadAngle = baseAngle + (rng() - 0.5) * (0.28 + frac * 0.25);
+            const droop = Math.pow(frac, 1.55) * droopAmount + (rng() - 0.5) * 0.12;
+            const y = yBase - droop;
+            const x = Math.cos(spreadAngle) * r;
+            const z = Math.sin(spreadAngle) * r;
+
+            const isSnowCap = t < 0.58 && frac > 0.35 && rng() < (0.42 * (1 - t * 1.2) + 0.08 * frac);
+            const mix = frac * 0.75 + rng() * 0.25;
+            const cr = Math.round(COL_NEEDLE_BASE[0] + (COL_NEEDLE_TIP[0] - COL_NEEDLE_BASE[0]) * mix);
+            const cg = Math.round(COL_NEEDLE_BASE[1] + (COL_NEEDLE_TIP[1] - COL_NEEDLE_BASE[1]) * mix);
+            const cb = Math.round(COL_NEEDLE_BASE[2] + (COL_NEEDLE_TIP[2] - COL_NEEDLE_BASE[2]) * mix);
+
+            needles.push({
+              x,
+              y: isSnowCap ? y + 0.06 : y,
+              z,
+              t,
+              density: isSnowCap ? 0.95 : 0.48 + frac * 0.5,
+              color: isSnowCap ? COL_SNOW : `rgb(${cr},${cg},${cb})`,
+              chOverride: isSnowCap ? "#" : null
+            });
+
+            if (frac > 0.78 && (w + b + p) % 3 === 0) {
+              lightAnchorTips.push({ x: x * 1.03, y: y - 0.03, z: z * 1.03, t });
+            }
+          }
+        }
+      }
+
+      // 3. Center Brown Trunk
+      const trunkPoints = [];
+      const trunkHeightSteps = 34;
+      const trunkAngleSteps = 28;
+      for (let ih = 0; ih <= trunkHeightSteps; ih++) {
+        const hFrac = ih / trunkHeightSteps;
+        const y = -2.60 - hFrac * 3.55;
+        const flare = Math.pow(hFrac, 3.0) * 0.26;
+        for (let ia = 0; ia < trunkAngleSteps; ia++) {
+          const angle = (ia / trunkAngleSteps) * Math.PI * 2;
+          const barkRidge = Math.sin(angle * 6 + hFrac * 8);
+          const radius = 0.78 + flare + 0.05 * barkRidge;
+          const isRidge = barkRidge > 0.15;
+          trunkPoints.push({
+            x: Math.cos(angle) * radius,
+            y,
+            z: Math.sin(angle) * radius,
+            hFrac,
+            density: isRidge ? 0.95 : 0.82,
+            color: isRidge ? COL_TRUNK_LIGHT : COL_TRUNK_DARK,
+            ch: isRidge ? "#" : "H"
+          });
+          const innerR2 = radius * 0.55;
+          trunkPoints.push({
+            x: Math.cos(angle + 0.11) * innerR2,
+            y,
+            z: Math.sin(angle + 0.11) * innerR2,
+            hFrac,
+            density: 0.85,
+            color: COL_TRUNK_DARK,
+            ch: "%"
+          });
+        }
+      }
+
+      // 4. Decorations: ornaments + spiraling gold garland
+      const ornaments = [];
+      const ornamentCount = 34;
+      for (let k = 0; k < ornamentCount; k++) {
+        const t = 0.14 + (k / ornamentCount) * 0.82;
+        const yCenter = 4.65 - t * 7.35;
+        const rShell = (0.32 + Math.pow(t, 0.86) * 3.48) * (0.78 + rng() * 0.22);
+        const ang = k * 2.39996 + rng() * 0.4;
+        const cx = Math.cos(ang) * rShell;
+        const cz = Math.sin(ang) * rShell;
+        const isGold = rng() > 0.48;
+        const col = isGold ? COL_GOLD : COL_RED;
+        const popOrder = k / ornamentCount;
+
+        const spherePts = 14;
+        for (let s = 0; s < spherePts; s++) {
+          const u = rng();
+          const v = rng();
+          const theta = u * 2.0 * Math.PI;
+          const phi = Math.acos(2.0 * v - 1.0);
+          const rad = 0.16;
+          ornaments.push({
+            cx,
+            cy: yCenter,
+            cz,
+            dx: rad * Math.sin(phi) * Math.cos(theta),
+            dy: rad * Math.cos(phi),
+            dz: rad * Math.sin(phi) * Math.sin(theta),
+            color: col,
+            popOrder
+          });
+        }
+      }
+
+      const garlandPoints = [];
+      const turns = 4.5;
+      const garlandSteps = 220;
+      for (let i = 0; i < garlandSteps; i++) {
+        const u = i / (garlandSteps - 1);
+        const y = 4.70 - u * 7.55 + Math.sin(u * Math.PI * 18) * 0.07;
+        const r = 0.35 + Math.pow(u, 0.86) * 3.65;
+        const theta = u * turns * Math.PI * 2;
+        garlandPoints.push({
+          x: Math.cos(theta) * r,
+          y,
+          z: Math.sin(theta) * r,
+          u,
+          color: COL_GOLD
+        });
+      }
+
+      // 5. Fairy Lights (~170 lights)
+      const fairyLights = [];
+      const targetLights = 170;
+      for (let i = 0; i < targetLights; i++) {
+        const anchor = lightAnchorTips[i % lightAnchorTips.length];
+        const jitter = 0.12;
+        fairyLights.push({
+          x: anchor.x + (rng() - 0.5) * jitter,
+          y: anchor.y + (rng() - 0.5) * jitter,
+          z: anchor.z + (rng() - 0.5) * jitter,
+          order: i / targetLights,
+          phase: rng() * Math.PI * 2,
+          freq: 2.2 + rng() * 2.6,
+          isWhite: rng() < 0.16
+        });
+      }
+
+      // 6. Presents (~6 boxes around the base)
+      const presents = [];
+      const ribbonCombos = [
+        { box: COL_RED, ribbon: COL_GOLD },
+        { box: COL_WHITE_LIGHT, ribbon: COL_RED },
+        { box: COL_GREEN_BOX, ribbon: COL_RED }
+      ];
+      const boxCount = 6;
+      for (let b = 0; b < boxCount; b++) {
+        const angle = (b / boxCount) * Math.PI * 2 + 0.35;
+        const dist = 2.55 + (b % 2) * 0.45 + rng() * 0.18;
+        const bx = Math.cos(angle) * dist;
+        const bz = Math.sin(angle) * dist;
+        const w = 0.65 + rng() * 0.20;
+        const h = 0.48 + rng() * 0.18;
+        const d = 0.65 + rng() * 0.20;
+        const by = -6.15 + h * 0.5;
+        const combo = ribbonCombos[b % ribbonCombos.length];
+        const yaw = angle + 0.4;
+
+        const ptsPerBox = 64;
+        for (let p = 0; p < ptsPerBox; p++) {
+          let lx = (rng() - 0.5) * w;
+          let ly = (rng() - 0.5) * h;
+          let lz = (rng() - 0.5) * d;
+          const face = p % 6;
+          if (face === 0) lx = w * 0.5;
+          else if (face === 1) lx = -w * 0.5;
+          else if (face === 2) ly = h * 0.5;
+          else if (face === 3) ly = -h * 0.5;
+          else if (face === 4) lz = d * 0.5;
+          else lz = -d * 0.5;
+
+          const onCrossRibbon =
+            (Math.abs(lx) < w * 0.12 && ly > -h * 0.48) ||
+            (Math.abs(lz) < d * 0.12 && ly > -h * 0.48);
+
+          const rx = lx * Math.cos(yaw) - lz * Math.sin(yaw);
+          const rz = lx * Math.sin(yaw) + lz * Math.cos(yaw);
+
+          presents.push({
+            x: bx + rx,
+            y: by + ly,
+            z: bz + rz,
+            color: onCrossRibbon ? combo.ribbon : combo.box,
+            isRibbon: onCrossRibbon,
+            order: b / boxCount
+          });
+        }
+
+        for (let m = 0; m < 10; m++) {
+          const a = (m / 10) * Math.PI * 2;
+          const lx = Math.cos(a) * 0.16;
+          const lz = Math.sin(a) * 0.12;
+          const ly = h * 0.5 + 0.07 + Math.abs(Math.sin(a)) * 0.05;
+          const rx = lx * Math.cos(yaw) - lz * Math.sin(yaw);
+          const rz = lx * Math.sin(yaw) + lz * Math.cos(yaw);
+          presents.push({
+            x: bx + rx,
+            y: by + ly,
+            z: bz + rz,
+            color: combo.ribbon,
+            isRibbon: true,
+            order: b / boxCount
+          });
+        }
+      }
+
+      // Calico Cat (BBONA) 3D ASCII Geometry inspired by the uploaded photo
+      const catBodyPoints = [];
+      const CAT_PIVOT_Y = 1.05;
+
+      function addCatPoint(lx, ly, lz, color, ch) {
+        catBodyPoints.push({ lx, ly, lz, color, ch });
+      }
+
+      // Torso (dark tortoiseshell with warm ginger patches & white chest bib)
+      for (let ix = 0; ix <= 14; ix++) {
+        const u = ix / 14;
+        const lx = -0.58 + u * 1.18;
+        const rx = Math.sin(u * Math.PI);
+        const bodyH = 0.24 + rx * 0.16;
+        const bodyW = 0.22 + rx * 0.13;
+        const cy = 0.96 + (u < 0.3 ? (0.3 - u) * 0.22 : 0);
+
+        for (let a = 0; a < 14; a++) {
+          const ang = (a / 14) * Math.PI * 2;
+          const ly = cy + Math.sin(ang) * bodyH;
+          const lz = Math.cos(ang) * bodyW;
+
+          let col = COL_CAT_DARK;
+          let ch = "#";
+          // White chest bib facing forward-left
+          if (lx < -0.25 && ly > 0.72 && ly < 1.24 && lz < 0.16) {
+            col = COL_CAT_WHITE;
+            ch = "#";
+          } else if ((ix + a) % 5 === 0 || (lx > -0.35 && lx < 0.15 && ly < 1.08 && lz < 0)) {
+            col = COL_CAT_GINGER;
+            ch = "*";
+          } else if (ly > 1.15) {
+            col = COL_CAT_DARK_LIGHT;
+            ch = "#";
+          }
+          addCatPoint(lx, ly, lz, col, ch);
+        }
+      }
+
+      // Rounded Head with calico pattern (more visible brown/ginger & clear white muzzle)
+      const headX = -0.68;
+      const headY = 1.50;
+      const headZ = -0.05;
+      for (let ip = 0; ip <= 8; ip++) {
+        const phi = (ip / 8) * Math.PI;
+        const sp = Math.sin(phi);
+        const cp = Math.cos(phi);
+        const ring = Math.max(8, Math.round(16 * sp));
+        for (let it = 0; it < ring; it++) {
+          const th = (it / ring) * Math.PI * 2;
+          const dx = 0.32 * sp * Math.cos(th);
+          const dy = 0.28 * cp;
+          const dz = 0.30 * sp * Math.sin(th);
+
+          let col = COL_CAT_DARK;
+          let ch = "#";
+          // Right side & forehead ginger/brown patches
+          if (dz > -0.05 && dy > -0.18) {
+            col = COL_CAT_GINGER_BRIGHT;
+          } else if (dy > 0.05 || (ip + it) % 2 === 0) {
+            col = COL_CAT_GINGER;
+          } else {
+            col = COL_CAT_DARK_LIGHT;
+          }
+          // White blaze on muzzle/nose (front center)
+          if (dx < -0.14 && Math.abs(dz) < 0.12 && dy < 0.06 && dy > -0.19) {
+            col = COL_CAT_WHITE;
+            ch = "#";
+          }
+          addCatPoint(headX + dx, headY + dy, headZ + dz, col, ch);
+        }
+      }
+
+      // Two Pointy Ears (brighter outline so ears stand out)
+      const ears = [
+        { ez: -0.19, col: COL_CAT_DARK_LIGHT },
+        { ez: 0.15, col: COL_CAT_GINGER }
+      ];
+      for (const ear of ears) {
+        for (let h = 0; h <= 5; h++) {
+          const u = h / 5;
+          const w = (1 - u) * 0.12;
+          for (let s = -2; s <= 2; s++) {
+            const frac = s / 2;
+            addCatPoint(
+              headX + 0.01 + u * 0.02,
+              headY + 0.25 + u * 0.30,
+              headZ + ear.ez + frac * w,
+              ear.col,
+              "^"
+            );
+          }
+        }
+      }
+
+      // Bright White Eyes & Pinkish Nose placed clearly in FRONT of the face surface
+      addCatPoint(headX - 0.34, headY + 0.06, headZ - 0.12, COL_CAT_EYE, "O");
+      addCatPoint(headX - 0.35, headY + 0.06, headZ - 0.12, COL_CAT_EYE, "@");
+      addCatPoint(headX - 0.34, headY + 0.06, headZ + 0.10, COL_CAT_EYE, "O");
+      addCatPoint(headX - 0.35, headY + 0.06, headZ + 0.10, COL_CAT_EYE, "@");
+      addCatPoint(headX - 0.36, headY - 0.06, headZ - 0.01, COL_CAT_NOSE, "o");
+      addCatPoint(headX - 0.36, headY - 0.12, headZ - 0.01, COL_CAT_WHITE, "w");
+
+      // Mini Santa Hat tilted slightly behind ears
+      const hatBaseX = headX + 0.04;
+      const hatBaseY = headY + 0.30;
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
+        addCatPoint(
+          hatBaseX + Math.cos(ang) * 0.20,
+          hatBaseY,
+          headZ + Math.sin(ang) * 0.18,
+          COL_WHITE_LIGHT,
+          "="
+        );
+      }
+      for (let cl = 1; cl <= 10; cl++) {
+        const u = cl / 10;
+        const cx = hatBaseX + Math.pow(u, 1.5) * 0.34;
+        const cy = hatBaseY + 0.04 + Math.sin(u * Math.PI * 0.62) * 0.42;
+        const radius = (1 - u * 0.85) * 0.17;
+        const ringSteps = Math.max(5, Math.round(12 * (1 - u * 0.6)));
+        for (let a = 0; a < ringSteps; a++) {
+          const ang = (a / ringSteps) * Math.PI * 2;
+          const pz = Math.sin(ang) * radius;
+          addCatPoint(
+            cx + Math.cos(ang) * radius,
+            cy,
+            headZ + pz,
+            pz < 0 ? COL_SANTA_RED : COL_SANTA_DARK,
+            "^"
+          );
+        }
+      }
+      addCatPoint(hatBaseX + 0.38, hatBaseY + 0.40, headZ, COL_WHITE_LIGHT, "@");
+
+      // 4 Cat Legs with white socks on paws (front slight ginger/dark, back white)
+      const catLegs = [
+        { lx: -0.40, lz: -0.16, col: COL_CAT_DARK, whiteSock: 0.22 },
+        { lx: -0.34, lz: 0.16, col: COL_CAT_GINGER, whiteSock: 0.24 },
+        { lx: 0.42, lz: -0.16, col: COL_CAT_DARK, whiteSock: 0.42 },
+        { lx: 0.46, lz: 0.16, col: COL_CAT_DARK_LIGHT, whiteSock: 0.46 }
+      ];
+      for (const leg of catLegs) {
+        const steps = 10;
+        for (let s = 0; s <= steps; s++) {
+          const u = s / steps;
+          const y = 0.02 + u * 0.86;
+          const isWhite = u < leg.whiteSock;
+          const c = isWhite ? COL_CAT_WHITE : leg.col;
+          const ch = isWhite ? "#" : "|";
+          addCatPoint(leg.lx, y, leg.lz, c, ch);
+          addCatPoint(leg.lx + 0.05, y, leg.lz, c, ch);
+        }
+        // Paw
+        addCatPoint(leg.lx - 0.06, 0.02, leg.lz, COL_CAT_WHITE, "o");
+      }
+
+      const PYTHON_SOURCE = [
+        "import math",
+        "import numpy as np",
+        "",
+        "def grow_time(t: float, start: float, end: float) -> float:",
+        "    return float(np.clip((t - start) / max(1e-6, end - start), 0.0, 1.0))",
+        "",
+        "def fib_sphere(n: int, radius: float = 0.16):",
+        "    idx = np.arange(n) + 0.5",
+        "    phi = np.arccos(1.0 - 2.0 * idx / n)",
+        "    theta = np.pi * (1.0 + 5.0 ** 0.5) * idx",
+        "    return radius * np.sin(phi) * np.cos(theta), radius * np.cos(phi), radius * np.sin(phi) * np.sin(theta)",
+        "",
+        "def build(t: float, yaw: float, scale: float = 1.5):",
+        "    # 0-2s: falling snow",
+        "    snow_p = grow_time(t, 0.0, 2.0)",
+        "    # 2-6s: 24 drooping whorls, top star & snow caps",
+        "    tree_p = grow_time(t, 2.0, 6.0)",
+        "    star_top(y=5.65, color='#fbbf24')",
+        "    for whorl in range(24):",
+        "        needles_droop(whorl, tree_p, scale=scale, snow_caps=True)",
+        "    # 4.6-7.6s: cat BBONA (slow top-to-bottom) & 5.4-6.8s: trunk",
+        "    cat_p = grow_time(t, 4.6, 7.6)",
+        "    cat_bbona(cat_p, coat='calico', reveal='top_down', label='[BBONA the cat]')",
+        "    trunk_p = grow_time(t, 5.4, 6.8)",
+        "    # 7-9s: red/gold ornaments & gold garland",
+        "    deco_p = grow_time(t, 7.0, 9.0)",
+        "    # 7.6-10.2s: ~6 presents synced with '[BBONA the cat]' typing",
+        "    gifts_p = grow_time(t, 7.6, 10.2)",
+        "    # 9-11s: ~170 twinkling fairy lights",
+        "    lights_p = grow_time(t, 9.0, 11.0)",
+        "    return project_zbuffer(snow_p, tree_p, trunk_p, deco_p, gifts_p, lights_p, yaw)"
+      ];
+
+      const KEYWORDS = new Set([
+        "import", "from", "def", "return", "for", "in", "range", "if", "else", "True", "False", "None"
+      ]);
+      const FUNCTIONS = new Set([
+        "grow_time", "fib_sphere", "build", "clip", "arange", "arccos", "sin", "cos", "max",
+        "cat_bbona", "star_top", "needles_droop", "project_zbuffer"
+      ]);
+
+      function highlightPythonLine(line) {
+        const cmtIdx = line.indexOf("#");
+        const codePart = cmtIdx >= 0 ? line.slice(0, cmtIdx) : line;
+        const cmtPart = cmtIdx >= 0 ? line.slice(cmtIdx) : "";
+
+        const tokenRegex = /([A-Za-z_][A-Za-z0-9_]*|\b\d+(?:\.\d+)?\b|[^\w\s]+|\s+)/g;
+        let out = "";
+        let m;
+        while ((m = tokenRegex.exec(codePart)) !== null) {
+          const tok = m[0];
+          const escaped = tok
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+          if (KEYWORDS.has(tok)) {
+            out += `<span class="tok-kw">${escaped}</span>`;
+          } else if (FUNCTIONS.has(tok)) {
+            out += `<span class="tok-fn">${escaped}</span>`;
+          } else if (/^\d+(?:\.\d+)?$/.test(tok)) {
+            out += `<span class="tok-num">${escaped}</span>`;
+          } else {
+            out += escaped;
+          }
+        }
+        if (cmtPart) {
+          const escCmt = cmtPart
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+          out += `<span class="tok-cmt">${escCmt}</span>`;
+        }
+        return out || "&nbsp;";
+      }
+
+      const codeLinesEl = document.getElementById("code-lines");
+      const codeScrollEl = document.getElementById("code-scroll");
+      const lineDivs = PYTHON_SOURCE.map((src, idx) => {
+        const row = document.createElement("div");
+        row.className = "code-line";
+        row.innerHTML = `<span class="ln">${idx + 1}</span><span>${highlightPythonLine(src)}</span>`;
+        codeLinesEl.appendChild(row);
+        return row;
+      });
+
+      function updateEditorHighlight(simT) {
+        let activeIdx = 0;
+        if (simT < 2.0) activeIdx = 14;
+        else if (simT < 4.6) activeIdx = 16 + Math.floor(((simT - 2.0) / 2.6) * 4);
+        else if (simT < 6.8) activeIdx = simT < 5.6 ? 22 : 23;
+        else if (simT < 7.6) activeIdx = 25;
+        else if (simT < 9.5) activeIdx = 27;
+        else if (simT < 11.2) activeIdx = 29;
+        else activeIdx = 30;
+
+        activeIdx = Math.max(0, Math.min(lineDivs.length - 1, activeIdx));
+        for (let i = 0; i < lineDivs.length; i++) {
+          lineDivs[i].classList.toggle("active", i === activeIdx);
+        }
+
+        const activeEl = lineDivs[activeIdx];
+        const targetScroll = Math.max(
+          0,
+          activeEl.offsetTop - codeScrollEl.clientHeight * 0.45
+        );
+        codeScrollEl.scrollTop += (targetScroll - codeScrollEl.scrollTop) * 0.25;
+      }
+
+      const stageEl = document.getElementById("scene-stage");
+      const viewEl = document.getElementById("ascii-view");
+      const calloutEl = document.getElementById("bbona-callout");
+      const calloutTextEl = calloutEl.querySelector(".bbona-callout-text");
+      const CALLOUT_FULL_TEXT = "[BBONA the cat]";
+      const hudEl = document.getElementById("hud");
+      const statusEl = document.getElementById("status-pill");
+
+      let cols = 100;
+      let rows = 34;
+      let cellW = 5.6;
+      let cellH = 9.2;
+      let charAspect = 1.7;
+      let stageWidth = 400;
+      let stageHeight = 280;
+
+      function measureGrid() {
+        const rect = viewEl.getBoundingClientRect();
+        stageWidth = stageEl.clientWidth || rect.width || 400;
+        stageHeight = stageEl.clientHeight || rect.height || 280;
+
+        const probe = document.createElement("span");
+        probe.textContent = "WWWWWWWWWWWWWWWWWWWW\nW\nW\nW\nW\nW\nW\nW\nW\nW";
+        probe.style.visibility = "hidden";
+        probe.style.position = "absolute";
+        viewEl.appendChild(probe);
+        const pr = probe.getBoundingClientRect();
+        viewEl.removeChild(probe);
+
+        cellW = Math.max(4.5, (pr.width || 112) / 20);
+        cellH = Math.max(8.0, (pr.height || 92) / 10);
+        charAspect = cellH / cellW;
+
+        const innerW = Math.max(20, rect.width - 20);
+        const innerH = Math.max(10, rect.height - 10);
+        cols = Math.max(30, Math.min(260, Math.floor(innerW / cellW)));
+        rows = Math.max(16, Math.min(130, Math.floor(innerH / cellH)));
+      }
+
+      measureGrid();
+      window.addEventListener("resize", measureGrid);
+
+      function clamp01(v) {
+        return v < 0 ? 0 : v > 1 ? 1 : v;
+      }
+
+      function renderScene(simT, yawRad, continuousTime) {
+        const size = cols * rows;
+        const zBuf = new Float32Array(size);
+        const charBuf = new Array(size).fill(" ");
+        const colorBuf = new Array(size).fill(COL_GRID);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const idx = r * cols + c;
+            zBuf[idx] = -1e9;
+            if (r > rows * 0.68 && (c + r * 2) % 6 === 0) {
+              charBuf[idx] = "-";
+              colorBuf[idx] = COL_GRID;
+            } else if (r % 4 === 0 && c % 8 === 0) {
+              charBuf[idx] = ".";
+              colorBuf[idx] = COL_GRID;
+            }
+          }
+        }
+
+        const cosY = Math.cos(yawRad);
+        const sinY = Math.sin(yawRad);
+
+        const camDist = 18.5;
+        const projY = (rows * 0.90) / 13.8;
+        const fov = projY * camDist;
+        const centerRow = rows * 0.47;
+        const centerCol = cols * 0.5;
+
+        function plotCameraPoint(rx, wy, zCam, density, color, forcedChar) {
+          if (zCam <= 1.5) return;
+          const scale = fov / zCam;
+          const sx = Math.round(centerCol + rx * scale * charAspect);
+          const sy = Math.round(centerRow - wy * scale);
+          if (sx < 0 || sx >= cols || sy < 0 || sy >= rows) return;
+
+          const depthFactor = clamp01(1.15 - (zCam - 13.5) / 11.0);
+          const shade = 0.45 + 0.55 * depthFactor;
+          const effDensity = clamp01(density * shade);
+
+          const idx = sy * cols + sx;
+          if (zBuf[idx] === -1e9 || zCam < zBuf[idx]) {
+            zBuf[idx] = zCam;
+            let ch = forcedChar;
+            if (!ch) {
+              const rIdx = Math.min(
+                RAMP.length - 1,
+                Math.max(1, Math.floor(effDensity * (RAMP.length - 1)))
+              );
+              ch = RAMP[rIdx];
+            }
+            charBuf[idx] = ch;
+            colorBuf[idx] = color;
+          }
+        }
+
+        function plotPoint(wx, wy, wz, density, color, forcedChar) {
+          const rx = wx * cosY + wz * sinY;
+          const rz = -wx * sinY + wz * cosY;
+          plotCameraPoint(rx, wy, rz + camDist, density, color, forcedChar);
+        }
+
+        // 0–2s Snow
+        const snowStrength = simT < 2.0 ? clamp01(simT / 0.6) : 1.0;
+        for (let i = 0; i < snowParticles.length; i++) {
+          const sp = snowParticles[i];
+          const fallY = ((sp.y - simT * sp.speedY + 24) % 16) - 7.0;
+          const swayX = sp.x + Math.sin(simT * sp.swayFreq + sp.phase) * sp.swayAmp;
+          plotPoint(swayX, fallY, sp.z, 0.75 * snowStrength, COL_SNOW, sp.ch);
+        }
+
+        // 2–6s Tree + Yellow Top Star
+        const treeProgress = clamp01((simT - 2.0) / 4.0);
+        if (treeProgress > 0) {
+          for (let i = 0; i < needles.length; i++) {
+            const nd = needles[i];
+            const revealAt = nd.t * 0.82;
+            const localFade = clamp01((treeProgress - revealAt) / 0.18);
+            if (localFade > 0) {
+              plotPoint(nd.x, nd.y, nd.z, nd.density * localFade, nd.color, nd.chOverride);
+            }
+          }
+
+          const starPop = clamp01((treeProgress - 0.04) / 0.16);
+          if (starPop > 0) {
+            const popScale = starPop < 1 ? 0.4 + 0.6 * starPop + 0.18 * Math.sin(starPop * Math.PI) : 1;
+            const pulse = 0.88 + 0.12 * Math.sin(simT * 5.0);
+            for (let i = 0; i < starPoints.length; i++) {
+              const st = starPoints[i];
+              plotPoint(
+                st.x * popScale,
+                starCenterY + st.y * popScale,
+                st.z * popScale,
+                0.98 * pulse,
+                st.bright ? COL_STAR_BRIGHT : COL_GOLD,
+                st.bright ? "W" : "@"
+              );
+            }
+          }
+        }
+
+        // 5.4–6.8s Solid Brown Trunk centered below the tree
+        const trunkProgress = clamp01((simT - 5.4) / 1.4);
+        if (trunkProgress > 0) {
+          for (let i = 0; i < trunkPoints.length; i++) {
+            const tp = trunkPoints[i];
+            const f = clamp01((trunkProgress - tp.hFrac * 0.55) / 0.45);
+            if (f > 0) {
+              plotPoint(tp.x, tp.y, tp.z, tp.density * f, tp.color, f > 0.6 ? tp.ch : null);
+            }
+          }
+        }
+
+        // 7–9s Ornaments & Spiraling Gold Garland
+        const decoProgress = clamp01((simT - 7.0) / 2.0);
+        if (decoProgress > 0) {
+          for (let i = 0; i < ornaments.length; i++) {
+            const om = ornaments[i];
+            const popT = clamp01((decoProgress - om.popOrder * 0.65) / 0.35);
+            if (popT > 0) {
+              const scalePop = popT < 1 ? 1 + 0.25 * Math.sin(popT * Math.PI) * (1 - popT) : 1;
+              plotPoint(
+                om.cx + om.dx * scalePop,
+                om.cy + om.dy * scalePop,
+                om.cz + om.dz * scalePop,
+                0.92 * clamp01(popT * 1.4),
+                om.color,
+                null
+              );
+            }
+          }
+
+          for (let i = 0; i < garlandPoints.length; i++) {
+            const gp = garlandPoints[i];
+            const gFade = clamp01((decoProgress - gp.u * 0.7) / 0.3);
+            if (gFade > 0) {
+              plotPoint(gp.x, gp.y, gp.z, 0.88 * gFade, gp.color, "*");
+            }
+          }
+        }
+
+        // 7.6–10.2s Presents around the base (synced with "[BBONA the cat]" typing)
+        const presentsProgress = clamp01((simT - 7.6) / 2.6);
+        if (presentsProgress > 0) {
+          for (let i = 0; i < presents.length; i++) {
+            const pr = presents[i];
+            const pScale = clamp01((presentsProgress - pr.order * 0.72) / 0.28);
+            if (pScale > 0) {
+              plotPoint(
+                pr.x,
+                pr.y,
+                pr.z,
+                pr.isRibbon ? 0.98 * pScale : 0.78 * pScale,
+                pr.color,
+                pr.isRibbon ? "+" : "#"
+              );
+            }
+          }
+        }
+
+        // 9–11s Fairy Lights
+        const lightsProgress = clamp01((simT - 9.0) / 2.0);
+        let activeLightsCount = 0;
+        if (lightsProgress > 0) {
+          for (let i = 0; i < fairyLights.length; i++) {
+            const fl = fairyLights[i];
+            if (lightsProgress >= fl.order) {
+              activeLightsCount++;
+              const twinkle = 0.55 + 0.45 * Math.sin(simT * fl.freq + fl.phase);
+              const col = fl.isWhite ? COL_WHITE_LIGHT : COL_WARM_LIGHT;
+              plotPoint(fl.x, fl.y, fl.z, 0.55 + 0.45 * twinkle, col, twinkle > 0.72 ? "@" : "*");
+            }
+          }
+        }
+
+        // 4.6–7.6s Calico Cat BBONA reveals slowly top-to-bottom
+        const catReveal = clamp01((simT - 4.6) / 3.0);
+        if (catReveal > 0) {
+          const groundY = -6.05;
+          const catZOffset = -1.65;
+          const catScale = fov / (camDist + catZOffset);
+          const catScaleX = catScale * charAspect;
+          const maxRightWorld = (cols - 3 - centerCol) / Math.max(1e-3, catScaleX);
+          const catCenterX = Math.max(3.65, Math.min(5.45, maxRightWorld - 1.65));
+
+          const baseYaw = -0.18;
+          const cBase = Math.cos(baseYaw);
+          const sBase = Math.sin(baseYaw);
+
+          const swayY = 0.04 * Math.sin(continuousTime * 2.2);
+          const swayRoll = 0.03 * Math.sin(continuousTime * 1.6);
+          const cR = Math.cos(swayRoll);
+          const sR = Math.sin(swayRoll);
+
+          const CAT_TOP_Y = 2.40;
+          const CAT_BOTTOM_Y = -0.05;
+
+          function plotCatPoint(lx, ly, lz, color, ch) {
+            // Top-to-bottom reveal based on local height
+            const yFrac = clamp01((CAT_TOP_Y - ly) / (CAT_TOP_Y - CAT_BOTTOM_Y));
+            const revealAt = yFrac * 0.85;
+            const localFade = clamp01((catReveal - revealAt) / 0.15);
+            if (localFade <= 0) return;
+
+            const dy = ly - CAT_PIVOT_Y;
+            const ry = CAT_PIVOT_Y + dy * cR - lz * sR + (ly > 0.2 ? swayY : 0);
+            const rz0 = dy * sR + lz * cR;
+
+            const rx = lx * cBase + rz0 * sBase;
+            const rz = -lx * sBase + rz0 * cBase;
+            plotCameraPoint(
+              catCenterX + rx,
+              groundY + ry,
+              camDist + catZOffset + rz,
+              0.98 * localFade,
+              color,
+              ch
+            );
+          }
+
+          for (let i = 0; i < catBodyPoints.length; i++) {
+            const bp = catBodyPoints[i];
+            plotCatPoint(bp.lx, bp.ly, bp.lz, bp.color, bp.ch);
+          }
+
+          // Animated tall curved tail (signature pose from photo)
+          const tailSteps = 18;
+          const tailWag = Math.sin(continuousTime * 2.6) * 0.14;
+          for (let k = 0; k <= tailSteps; k++) {
+            const u = k / tailSteps;
+            const tx = 0.56 + u * 0.30 + Math.sin(u * Math.PI * 1.25) * 0.12;
+            const ty = 1.05 + u * 1.32 - (u > 0.8 ? (u - 0.8) * 0.4 : 0);
+            const tz = tailWag * u * u;
+            plotCatPoint(tx, ty, tz, u > 0.85 ? COL_CAT_DARK : COL_CAT_DARK_LIGHT, "#");
+            plotCatPoint(tx + 0.05, ty, tz + 0.02, COL_CAT_DARK, "#");
+          }
+
+          // Brown "[BBONA the cat]" label types out slowly AFTER the cat finishes appearing (7.6–10.2s)
+          const labelProgress = clamp01((simT - 7.6) / 2.6);
+          const typedCount = Math.floor(labelProgress * (CALLOUT_FULL_TEXT.length + 0.01));
+          if (typedCount > 0) {
+            const anchorCol = centerCol + catCenterX * catScaleX;
+            const anchorRow = centerRow - (groundY - 0.55) * catScale;
+            const labelPxX = Math.max(58, Math.min(stageWidth - 58, 10 + anchorCol * cellW));
+            const labelPxY = Math.max(20, Math.min(stageHeight - 18, 6 + anchorRow * cellH));
+
+            calloutTextEl.textContent = CALLOUT_FULL_TEXT.slice(0, typedCount);
+            calloutEl.style.left = `${Math.round(labelPxX)}px`;
+            calloutEl.style.top = `${Math.round(labelPxY)}px`;
+            calloutEl.style.transform = "translate(-50%, -50%)";
+            calloutEl.style.opacity = "1";
+          } else {
+            calloutTextEl.textContent = "";
+            calloutEl.style.opacity = "0";
+          }
+        } else {
+          calloutTextEl.textContent = "";
+          calloutEl.style.opacity = "0";
+        }
+
+        // Single pure white (#ffffff) in-grid watermark at bottom-right of ASCII canvas
+        const starL = Math.sin(continuousTime * 4.5) > 0 ? "*" : "+";
+        const starR = Math.sin(continuousTime * 4.5 + Math.PI) > 0 ? "*" : "+";
+        const wmInline = `${starL} Made by.Haein ${starR}`;
+        const wmRow = rows - 1;
+        const wmStartCol = Math.max(1, cols - wmInline.length - 1);
+        if (wmRow >= 0 && cols > wmInline.length + 2) {
+          for (let i = 0; i < wmInline.length; i++) {
+            const idx = wmRow * cols + (wmStartCol + i);
+            charBuf[idx] = wmInline[i];
+            colorBuf[idx] = "#ffffff";
+          }
+        }
+
+        let html = "";
+        let nonSpaceChars = 0;
+        let currentColor = "";
+
+        for (let r = 0; r < rows; r++) {
+          const rowStart = r * cols;
+          for (let c = 0; c < cols; c++) {
+            const idx = rowStart + c;
+            const ch = charBuf[idx];
+            const col = colorBuf[idx];
+            if (ch !== " ") nonSpaceChars++;
+
+            if (col !== currentColor) {
+              if (currentColor !== "") html += "</span>";
+              currentColor = col;
+              html += `<span style="color:${col}">`;
+            }
+            html += ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch === "&" ? "&amp;" : ch;
+          }
+          if (r < rows - 1) html += "\n";
+        }
+        if (currentColor !== "") html += "</span>";
+
+        viewEl.innerHTML = html;
+
+        const deg = (((yawRad * 180) / Math.PI) % 360 + 360) % 360;
+        hudEl.textContent = `rotation ${deg.toFixed(2)}°  lights ${activeLightsCount}  chars ${nonSpaceChars.toLocaleString()}`;
+      }
+
+      let paused = false;
+      let elapsed = 0;
+      let lastFrameTime = performance.now();
+
+      function resetAnimation() {
+        elapsed = 0;
+        lastFrameTime = performance.now();
+        renderScene(0, 0, 0);
+        updateEditorHighlight(0);
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "Space") {
+          e.preventDefault();
+          paused = !paused;
+          lastFrameTime = performance.now();
+          statusEl.textContent = paused ? "● paused · 30 fps" : "● running · 30 fps";
+        } else if (e.key === "r" || e.key === "R") {
+          e.preventDefault();
+          resetAnimation();
+        }
+      });
+
+      function tick(now) {
+        const dtMs = now - lastFrameTime;
+        if (dtMs >= FRAME_MS) {
+          const stepSec = Math.min(0.1, dtMs / 1000);
+          lastFrameTime = now - (dtMs % FRAME_MS);
+
+          if (!paused) {
+            elapsed += stepSec * 1.35; // 1.0 → 1.35 (slightly faster)
+          }
+
+          const loopPos = elapsed % TOTAL_LOOP;
+          const simT = Math.min(CYCLE_DURATION, loopPos);
+          const yawRad = elapsed * ((Math.PI * 2) / 20.0);
+
+          renderScene(simT, yawRad, elapsed);
+          updateEditorHighlight(simT);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      renderScene(0, 0, 0);
+      updateEditorHighlight(0);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
