@@ -708,7 +708,7 @@
         "    for tower in ('left_marquee', 'mid_jazz', 'right_soda'):",
         "        nyc_building(tower, bldg_p, height='tall', reveal='top_down')",
         "    sidewalk_promenade(bldg_p, lamps=2, sync_with='buildings')",
-        "    couple_walk_bbona(bldg_p, t, in_place=True, label='뽀나네', mobile_priority=True)",
+        "    couple_walk_bbona(bldg_p, t, in_place=True, label='뽀나네', pos='under_paws')",
         "    ",
         "    # 1.9-3.8s: Christmas tree (scale=0.80) on the right + brown trunk",
         "    tree_p = grow_time(t, 1.9, 3.8)",
@@ -847,7 +847,7 @@
         const centerRow = rows * 0.53;
         const centerCol = cols * 0.50;
 
-        function plotPoint(wx, wy, wz, density, color, forcedChar, isLabel = false) {
+        function plotPoint(wx, wy, wz, density, color, forcedChar) {
           const zCam = wz + camDist;
           if (zCam <= 1.5) return;
           const scale = fov / zCam;
@@ -860,8 +860,8 @@
           const effDensity = clamp01(density * shade);
 
           const idx = sy * cols + sx;
-          if (zBuf[idx] === -1e9 || zCam < zBuf[idx] || (isLabel && zCam <= zBuf[idx] + 0.35)) {
-            zBuf[idx] = zCam - (isLabel ? 0.2 : 0);
+          if (zBuf[idx] === -1e9 || zCam < zBuf[idx]) {
+            zBuf[idx] = zCam;
             let ch = forcedChar;
             if (!ch) {
               const rIdx = Math.min(RAMP.length - 1, Math.max(1, Math.floor(effDensity * (RAMP.length - 1))));
@@ -990,12 +990,12 @@
           const walkX = -0.35; // 제자리 고정 (움직이는 척만 함)
           const walkPhase = continuousTime * 5.4;
 
-          function plotWalker(dx, ly, dz, color, ch, isLabel = false) {
+          function plotWalker(dx, ly, dz, color, ch) {
             const worldZ = walkZ + dz;
             const uSide = clamp01((3.75 - worldZ) / 2.35);
             const fade = clamp01((bldgProgress - uSide * 0.65) / 0.35);
             if (fade <= 0) return;
-            plotPoint(walkX + dx, groundY + ly, worldZ, 0.98 * fade, color, ch, isLabel);
+            plotPoint(walkX + dx, groundY + ly, worldZ, 0.98 * fade, color, ch);
           }
 
           // --- Husband (left side, dx ~ -1.10) ---
@@ -1145,10 +1145,27 @@
             plotWalker(tx, ty, -0.10, u > 0.75 ? COL_CAT_DARK_DEEP : COL_CAT_DARK, "#");
           }
 
-          // 고양이 발 옆 오른쪽 고정 "뽀나네" 표시 (모바일 겹침 방지)
-          const labelChars = ["뽀", "나", "네"];
-          for (let i = 0; i < labelChars.length; i++) {
-            plotWalker(cX + 0.56 + i * 0.48, 0.24, -0.35, COL_GOLD, labelChars[i], true);
+          // 고양이 발 아래 고정 "뽀나네" 표시 (보도와 같은 타이밍, 모바일에서도 겹치지 않게 직접 배치)
+          const labelWorldZ = walkZ - 0.22;
+          const uLabelSide = clamp01((3.75 - labelWorldZ) / 2.35);
+          const labelFade = clamp01((bldgProgress - uLabelSide * 0.65) / 0.35);
+          if (labelFade > 0) {
+            const zCamLabel = labelWorldZ + camDist;
+            if (zCamLabel > 1.5) {
+              const scaleLabel = fov / zCamLabel;
+              const baseSx = Math.round(centerCol + (walkX + cX) * scaleLabel * charAspect);
+              const baseSy = Math.round(centerRow - (groundY - 0.28) * scaleLabel);
+              const labelText = "뽀나네";
+              const startSx = Math.max(0, Math.min(cols - labelText.length, baseSx - 1));
+              const sy = Math.max(0, Math.min(rows - 1, baseSy));
+              for (let i = 0; i < labelText.length; i++) {
+                const sx = startSx + i;
+                const idx = sy * cols + sx;
+                zBuf[idx] = zCamLabel - 0.5;
+                charBuf[idx] = labelText[i];
+                colorBuf[idx] = COL_GOLD;
+              }
+            }
           }
         }
 
@@ -1295,4 +1312,4 @@
     })();
   </script>
 </body>
-</html>
+</html>ㅍ
